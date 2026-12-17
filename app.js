@@ -17,17 +17,20 @@ const icon=k=>'<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 document.querySelectorAll('i').forEach(e=>e.outerHTML=icon(e.dataset.icon))
 const canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),dialog=document.querySelector('dialog')
 let parts=[],notes=[],lines=[],duration=0,frames=[],preview=true,time=0,mode='',ctx,bus,mic,stream,backing,source,origin,index,timer,token=0,gate,delay,octave
-const sample=['夜の風に　身をまかせて','光る街を　君と歩こう','遠い星に　願いをのせて','明日の空へ　歌を届けよう']
-const demoNotes=[],demoLyrics=[]
-sample.forEach((s,j)=>{
- let t=j*5
- const keys=[[60,62,64,64,67,69,67,64,62,64,65],[62,64,65,67,69,67,65,64,62,60,62]][j%2]
- ;[...s].forEach((c,i)=>{
-   const len=i===s.length-1?1:i===4?.6:.36
-   demoNotes.push({start:t,end:t+len,key:keys[i%keys.length]+(j>1?2:0)})
-   demoLyrics.push({start:t,text:(i===0?'/':'')+c});t+=len
+const refrain='きらきらひかる　おそらのほしよ'
+const demoLines=[
+ refrain,'まばたきしては　みんなをみてる',refrain,
+ refrain,'みんなのうたが　とどくといいな',refrain
+]
+const demoLyrics=[]
+for(const line of demoLines){
+ // Attach the phrase break to the next syllable so it takes no extra beat.
+ const chars=[...line.replace('　','')]
+ chars.forEach((c,i)=>{
+   const start=demoNotes[demoLyrics.length].start
+   demoLyrics.push({start,text:(i===0?'/':i===7?'　':'')+c})
  })
-})
+}
 function select(p){
  $('lyrics').dataset.key=''
  notes=p.notes;duration=notes.at(-1).end+.35;lines=[]
@@ -80,6 +83,7 @@ function draw(){
    let k=frames[i]
    if(preview){
      const n=notes[atTime(notes,i/100)]
+     if(!n||i/100>=n.end){prev=null;continue}
      k=n.key+.16*Math.sin(i*.27)+.08*Math.sin(i*.6)-1.1*Math.exp(-(i/100-n.start)*15)
    }
    if(k==null){prev=null;continue}
@@ -239,7 +243,7 @@ function finish(){
  if(scored){
    const result=grade(notes,frames,time,octave);scores(result)
    if(time<duration-.01)$('state').textContent='途中結果'
-   $('info').textContent=(result.error==null?'歌声を検出できませんでした。マイクや入力の下限を確認してください。':'平均音程誤差 '+result.error.toFixed(1)+' セント　｜　正確率は検出した歌声のうち ±50 セント以内の割合です。')+' バーをクリックして振り返れます。'
+   $('info').textContent=(result.error==null?'歌声を検出できませんでした。マイクや入力の下限を確認してください。':'平均音程誤差 '+result.error.toFixed(1)+' セント　｜　正確率は検出した歌声のうち ±'+pitchToleranceCents+' セント以内の割合です。')+' バーをクリックして振り返れます。'
  }
  draw()
 }

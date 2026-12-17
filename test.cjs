@@ -5,7 +5,14 @@ const notes=parseMidi(Uint8Array.from(midi).buffer)[0].notes
 assert.equal(notes[0].end,1.5)
 assert.equal(grade(notes,[],2).score,0)
 assert.equal(grade(notes,Array(150).fill(57),2,true).score,100)
-assert.ok(grade(notes,Array(150).fill(70),2).score<35)
+const gradeOffset=cents=>grade(notes,Array(150).fill(69+cents/100),2)
+for(const sign of [-1,1]){
+ assert.equal(gradeOffset(sign*30).score,100)
+ assert.equal(gradeOffset(sign*75).accuracy,100)
+ assert.equal(gradeOffset(sign*76).accuracy,0)
+}
+assert.ok(gradeOffset(100).score>50 && gradeOffset(100).score<60)
+assert.ok(gradeOffset(200).score<5)
 // Same channel across tracks and two channels within a track.
 function track(name,events){
  const body=Buffer.from([0,255,3,name.length,...Buffer.from(name),...events,0,255,47,0])
@@ -61,6 +68,16 @@ async function run(){
  p.on('pageerror',e=>{console.error(e);errors.push(e)})
  await p.goto(require('url').pathToFileURL(__dirname+(process.argv.includes('--bundle')?'/Pitchline.html':'/index.html')).href)
  await p.screenshot({path:'preview.jpg'})
+ assert.equal(await p.locator('#name').textContent(),'きらきら星')
+ assert.equal(await p.locator('#duration').textContent(),'0:48')
+ const refrain='きらきらひかる　おそらのほしよ'
+ const expected=[refrain,'まばたきしては　みんなをみてる',refrain,refrain,'みんなのうたが　とどくといいな',refrain]
+ for(const [i,line] of expected.entries()){
+   await p.evaluate(i=>{time=.25+i*8;draw()},i)
+   assert.equal(await p.locator('#lyrics').textContent(),line)
+   assert.equal(await p.locator('#lyrics span').textContent(),line[0])
+   assert.equal(await p.locator('#next').textContent(),expected[i+1]||'')
+ }
  await p.setInputFiles('#midi',{name:'test.mid',mimeType:'audio/midi',buffer:midi})
  await p.waitForSelector('h1:text("test")')
  await p.click('#sing')

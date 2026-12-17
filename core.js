@@ -121,6 +121,7 @@ function atTime(notes,t){
  while(b-a>1){const m=(a+b)>>1;if(notes[m].start<=t)a=m;else b=m}
  return a
 }
+const pitchToleranceCents=75
 function grade(notes,frames,until,octave=false){
  let count=0,voiced=0,hits=0,points=0,abs=0
  for(const n of notes){
@@ -135,8 +136,8 @@ function grade(notes,frames,until,octave=false){
      if(octave)delta-=12*Math.round(delta/12)
      const cents=Math.abs(delta)*100
      abs+=cents
-     if(cents<=50)hits++
-     points+=Math.exp(-.5*(Math.max(0,cents-15)/55)**2)
+     if(cents<=pitchToleranceCents)hits++
+     points+=Math.exp(-.5*(Math.max(0,cents-30)/65)**2)
    }
  }
  return {score:count?points*100/count:null,coverage:count?voiced*100/count:null,accuracy:voiced?100*hits/voiced:null,error:voiced?abs/voiced:null}
