@@ -253,12 +253,32 @@ function volume(){
 }
 $('volume').oninput=volume
 $('mute').onclick=()=>{$('volume').value=+$('volume').value?0:35;volume()}
+// Piano strings: slightly detuned unison, stretched partials and a short hammer attack.
+const pianoPartials=[1,.56,.31,.16,.11,.065,.045,.03]
 function playNote(n,offset,output,until=Infinity){
-   const a=offset+n.start,b=Math.min(offset+n.end,until)
+ const a=offset+n.start,b=Math.min(offset+n.end,until)
+ if(b<=a)return
+ const f=440*2**((n.key-69)/12)
+ const attack=Math.min(a+.005,(a+b)/2)
+ const release=Math.min(b+.18,until+.1)
+ const damper=ctx.createGain()
+ damper.gain.setValueAtTime(1,b).exponentialRampToValueAtTime(.001,release)
+ damper.connect(output)
+ function string(h,level,cents){
+   const hz=f*h*Math.sqrt(1+.00018*(h*h-1))*2**(cents/1200)
+   if(hz>=ctx.sampleRate/2)return
    const osc=ctx.createOscillator(),env=ctx.createGain()
-   osc.frequency.value=440*2**((n.key-69)/12)
-   env.gain.setValueAtTime(0,a).linearRampToValueAtTime(1,Math.min(a+.02,(a+b)/2)).linearRampToValueAtTime(.7,b).linearRampToValueAtTime(0,b+.03)
-   osc.connect(env).connect(output);osc.start(a);osc.stop(b+.04)
+   osc.frequency.value=hz
+   // Higher harmonics fade first, leaving a softer sustained tone.
+   const decay=(.65+.38*h**1.5)*Math.sqrt(f/440)
+   const end=Math.min(release,attack+10/decay)
+   env.gain.setValueAtTime(0,a).linearRampToValueAtTime(level,attack)
+     .exponentialRampToValueAtTime(level*Math.exp(-decay*(end-attack)),end)
+   osc.connect(env).connect(damper)
+   osc.start(a);osc.stop(end)
+ }
+ pianoPartials.forEach((level,i)=>string(i+1,i===0 ? .64 : level,0))
+ string(1,.36,2.4)
 }
 function schedule(){
  while(index<notes.length&&notes[index].start+origin<ctx.currentTime+1){
