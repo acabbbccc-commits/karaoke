@@ -1,4 +1,5 @@
 'use strict';
+const songButtons=document.querySelectorAll('[data-song]')
 const $=id=>document.getElementById(id)
 const paths={
  down:'M6 9l6 6 6-6',
@@ -112,13 +113,19 @@ function draw(){
 new ResizeObserver(draw).observe(canvas)
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()
 $('open').onclick=()=>$('midi').click()
+for(const button of songButtons)button.onclick=()=>{
+ const bytes=Uint8Array.from(atob(songMidi[button.dataset.song]),c=>c.charCodeAt(0))
+ const data=parseMidi(bytes.buffer)
+ applyPart(data,data[0],button.textContent,button)
+}
 let selectedPart,audition
 const picker=$('picker')
 function partName(p){
  return 'Tr '+p.t+' ・ Ch '+p.ch+(p.name?'　'+p.name:'')
 }
-function applyPart(data,p,song){
+function applyPart(data,p,song,source){
  if(data!==parts){
+   for(const button of songButtons)button.setAttribute('aria-pressed',String(button===source))
    parts=data;$('name').textContent=song;$('demo').hidden=true
    $('clear').click()
  }else if(p===selectedPart)return
@@ -225,6 +232,7 @@ $('back').onchange=async e=>{
 
 function lock(){
  for(const id of ['open','settings','upload'])$(id).disabled=!!mode
+ for(const button of songButtons)button.disabled=!!mode
  $('part').disabled=!!mode||!parts.length
  $('sing').disabled=!!mode&&mode!=='sing';$('play').disabled=!!mode&&mode!=='play'
  $('sing').innerHTML=mode==='sing'?icon('stop')+'採点終了':icon('mic')+'採点スタート'

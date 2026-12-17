@@ -41,3 +41,5 @@ section:fullscreen{display:flex;flex-direction:column}section:fullscreen canvas{
 #picker button{margin:0;flex:none}#partList button{font-size:13px;padding:8px 10px}#partHint{color:#ffd35d}
 @media(max-width:760px){.row.title{align-items:flex-start;flex-direction:column;gap:8px}.title>div,#part{max-width:100%}#picker{padding:16px}}
 @media(max-width:760px){nav{height:62px;gap:6px}strong{font-size:19px}strong svg{width:24px}button,select{font-size:12px;padding:8px;gap:5px}h1{font-size:19px}.legend{padding:10px;gap:10px;font-size:11px}.legend b{font-size:10px;padding:4px}.controls{padding:12px}.actions>div{gap:3px}#sing{font-size:13px;padding:12px}.actions{gap:3px}input[type=range]{width:46px}.stats{flex-wrap:wrap;padding:14px}article i{display:none}article{font-size:11px}output{font-size:18px}#upload{width:100%}#settings i{display:none}.title{margin:17px 0}.scene{background-position:65% 60%}}
+.songs{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:16px 0 24px;border-top:1px solid var(--line)}
+.songs button[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan)}
