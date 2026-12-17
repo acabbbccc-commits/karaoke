@@ -1,0 +1,5 @@
+const fs=require('node:fs')
+const read=f=>fs.readFileSync(f,'utf8')
+const css=read('style.css').replace('city.png','data:image/png;base64,'+fs.readFileSync('city.png').toString('base64'))
+const html=read('index.html').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>').replace(/<script src="(.*?)"><\/script>/g,(_,file)=>'<script>'+read(file)+'</script>')
+fs.writeFileSync('Pitchline.html',html)
