@@ -36,6 +36,8 @@
 <p>歌声がガイドより遅く表示される場合は、遅れた時間を正の値で入力してください。録音にも適用します。</p>
 <label>入力の下限（dBFS）<input id="gate" type="number" min="-75" max="-15" value="-46" required></label>
 <label>オクターブ違いを許容<input type="checkbox" id="oct"></label>
+<label>短いノートを除去<select id="minNote"><option value="0">オフ</option><option value="20">20 ms 未満</option><option value="40" selected>40 ms 未満</option><option value="60">60 ms 未満</option><option value="80">80 ms 未満</option></select></label>
+<p>ロール・試聴・ガイド音・採点に反映します。変更すると再生位置と採点結果がリセットされます。</p>
 <label>伴奏ファイル（任意）<input type="file" accept="audio/*" id="back"></label>
 <p id="backName">MIDIと同じ開始位置の伴奏を選択してください。</p>
 <button type="button" id="clear">伴奏を外す</button>
@@ -49,4 +51,4 @@
 <p id="partHint" role="status"></p>
 <div class="row"><button type="button" id="cancelPart">キャンセル</button><button class="primary">採点基準に設定</button></div>
 </form></dialog>
-<script src="core.js?v=68b8e47ed01e"></script><script src="melody.js?v=26e648c3e36b"></script><script src="app.js?v=7abe3e851943"></script></body></html>
+<script src="core.js?v=260889b166a0"></script><script src="melody.js?v=26e648c3e36b"></script><script src="app.js?v=5763a28fd7e1"></script></body></html>

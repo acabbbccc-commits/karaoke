@@ -1,5 +1,10 @@
 const {detector,grade,parseMidi}=require('./core')
 const assert=require('node:assert/strict')
+const {filterShortNotes}=require('./core')
+const shortTest=[{start:0,end:.039},{start:10,end:10.04},{start:11,end:11.5}]
+assert.deepEqual(filterShortNotes(shortTest,40),shortTest.slice(1))
+assert.equal(filterShortNotes(shortTest,0).length,3)
+assert.equal(filterShortNotes(shortTest,600).length,3)
 const midi=Buffer.from('4d546864000000060000000100604d54726b000000130090456060ff51030f42406080450000ff2f00','hex')
 const notes=parseMidi(Uint8Array.from(midi).buffer)[0].notes
 assert.equal(notes[0].end,1.5)

@@ -116,6 +116,12 @@ function detector(rate){
  }
  return {length,detect}
 }
+function filterShortNotes(notes,minMs){
+ if(!minMs)return notes
+ const kept=notes.filter(n=>(n.end-n.start)*1000+1e-7>=minMs)
+ return kept.length?kept:notes
+}
+
 function atTime(notes,t){
  let a=-1,b=notes.length
  while(b-a>1){const m=(a+b)>>1;if(notes[m].start<=t)a=m;else b=m}
@@ -142,4 +148,4 @@ function grade(notes,frames,until,octave=false){
  }
  return {score:count?points*100/count:null,coverage:count?voiced*100/count:null,accuracy:voiced?100*hits/voiced:null,error:voiced?abs/voiced:null}
 }
-if(typeof module!=='undefined')module.exports={parseMidi,detector,grade}
+if(typeof module!=='undefined')module.exports={parseMidi,detector,grade,filterShortNotes}

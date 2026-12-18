@@ -32,9 +32,15 @@ for(const line of demoLines){
    demoLyrics.push({start,text:(i===0?'/':i===7?'　':'')+c})
  })
 }
+function guideNotes(p){
+ return filterShortNotes(p.notes,Number($('minNote').value))
+}
+let currentPart
+$('minNote').onchange=()=>select(currentPart)
 function select(p){
+ currentPart=p
  $('lyrics').dataset.key=''
- notes=p.notes;duration=notes.at(-1).end+.35;lines=[]
+ notes=guideNotes(p);duration=p.notes.at(-1).end+.35;lines=[]
  let group=[]
  for(const l of p.lyrics){
    if(!l.text||l.text.startsWith('@'))continue
@@ -45,7 +51,10 @@ function select(p){
  }
  $('duration').textContent=clock(duration)
  reset()
- $('info').textContent=(p.poly?'同時発音は最高音を採用します。':'')+'ヘッドホンを使うと、ガイド音のマイクへの回り込みを防げます。'
+ const removed=p.notes.length-notes.length
+ const fallback=Number($('minNote').value)&&notes===p.notes
+ $('info').textContent=(p.poly?'同時発音は最高音を採用します。':'')+
+   (fallback?'全音が対象のため除去を見送りました。':removed?'短いノートを'+removed+'音除去しました。':'ヘッドホンを使うと、ガイド音のマイクへの回り込みを防げます。')
 }
 function clock(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function scores(result={}){
@@ -153,9 +162,10 @@ async function listen(p,button){
    await ctx.resume()
    if(audition?.gain!==gain)return
    gain.gain.value=.06;gain.connect(ctx.destination)
-   const start=ctx.currentTime+.04,offset=start-p.notes[0].start
-   const end=Math.min(start+8,offset+p.notes.at(-1).end)
-   for(const n of p.notes){
+   const sample=guideNotes(p)
+   const start=ctx.currentTime+.04,offset=start-sample[0].start
+   const end=Math.min(start+8,offset+sample.at(-1).end)
+   for(const n of sample){
      if(offset+n.start>=end)break
      playNote(n,offset,gain,end)
    }
@@ -181,7 +191,8 @@ function choosePart(data,song){
    radio.type='radio';radio.name='vocal';radio.value=i;radio.checked=p===initial
    radio.onchange=()=>{stopAudition();hint(p)}
    text.textContent=partName(p)
-   detail.textContent=p.notes.length+'音 ・ '+clock(p.notes[0].start)+' から'+(p.poly?' ・ 同時発音あり':'')
+   const sample=guideNotes(p)
+   detail.textContent=sample.length+'音 ・ '+clock(sample[0].start)+' から'+(p.poly?' ・ 同時発音あり':'')
    text.append(detail);label.append(radio,text)
    button.type='button';button.innerHTML=icon('play')+'試聴'
    button.onclick=()=>{
