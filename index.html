@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pitchline | カラオケ採点</title><link rel="stylesheet" href="style.css"></head>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pitchline | カラオケ採点</title><link rel="stylesheet" href="style.css?v=1c8663d91915"></head>
 <body><header><nav><strong><svg viewBox="0 0 36 36"><path d="M3 15v6M10 8v20M17 3v30M24 11v14M31 15v6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Pitchline</strong>
-<button id="settings"><i data-icon="settings"></i>設定</button><button id="open" class="primary"><i data-icon="file"></i>MIDIを開く</button>
+<button id="browse">選曲</button><button id="settings"><i data-icon="settings"></i>設定</button><button id="open" class="primary"><i data-icon="file"></i>MIDIを開く</button>
 <input id="midi" type="file" accept=".mid,.midi" hidden></nav></header>
 <main>
 <div class="row title"><div><h1 id="name">きらきら星</h1><span id="demo">デモ曲</span></div>
-<button id="part" aria-haspopup="dialog" disabled><span>採点基準</span><b id="partName">メインボーカル</b><i data-icon="down"></i></button></div>
+<div><select id="format" aria-label="再生形式" hidden><option value="mp3">音源（MP3）</option><option value="mp4">鍵盤動画（MP4）</option><option value="guide">ガイド音</option></select>
+<button id="part" aria-haspopup="dialog" disabled><span>採点基準</span><b id="partName">メインボーカル</b><i data-icon="down"></i></button></div></div>
 <section id="stage">
 <div class="legend"><span>ガイドメロディ</span><span>あなたの声</span><b id="state">プレビュー</b><button aria-label="全画面" id="full"><i data-icon="full"></i></button></div>
 <canvas></canvas>
-<div class="scene"><div id="lyrics"></div><div id="next"></div></div>
+<div class="scene"><video id="media" playsinline hidden></video><div id="lyrics"></div><div id="next"></div></div>
 <div class="controls">
 <div class="row timeline"><time id="elapsed">0:00</time><progress max="1" value="0"></progress><time id="duration"></time></div>
 <div class="row actions"><div><button id="reset" title="最初に戻る" aria-label="最初に戻る"><i data-icon="reset"></i></button><button id="play"><i data-icon="play"></i>お手本</button></div>
@@ -24,12 +25,18 @@
 <input type="file" accept="audio/*" hidden id="voice">
 </div>
 <p role="status" id="info">ヘッドホンを使うと、ガイド音のマイクへの回り込みを防げます。</p>
-<div class="songs" role="group" aria-label="曲目">
-<span>曲目</span>
-<button data-song="kaiju_no_hanauta" aria-pressed="false">怪獣の花唄</button>
-<button data-song="3gatu_9ka" aria-pressed="false">3月9日</button>
-<button data-song="aoi_inazuma" aria-pressed="false">青いイナズマ</button>
+<div class="library"><h2>曲目 <small id="count"></small></h2><label><input type="checkbox" id="syncedOnly">歌詞ありのみ</label></div>
+<div class="songs">
+<div role="group" aria-labelledby="withTitle">
+<h3 id="withTitle">歌詞あり <small id="withCount"></small></h3>
+<div class="song-list" id="withLyrics"></div>
 </div>
+<div role="group" aria-labelledby="withoutTitle" id="withoutColumn">
+<h3 id="withoutTitle">歌詞なし <small id="withoutCount"></small></h3>
+<div class="song-list" id="withoutLyrics"></div>
+</div>
+</div>
+<p id="credit">「歌詞あり」の曲はオフラインでも演奏に合わせて歌詞を表示します。歌詞提供元は <a href="https://lrclib.net/" target="_blank" rel="noreferrer">LRCLIB</a> です。</p>
 </main>
 <dialog><form method="dialog"><h2>採点設定</h2>
 <label>マイク<select id="device"><option value="">既定のマイク</option></select></label>
@@ -52,4 +59,4 @@
 <p id="partHint" role="status"></p>
 <div class="row"><button type="button" id="cancelPart">キャンセル</button><button class="primary">採点基準に設定</button></div>
 </form></dialog>
-<script src="core.js?v=260889b166a0"></script><script src="melody.js?v=944acc728f02"></script><script src="app.js?v=5763a28fd7e1"></script></body></html>
+<script src="core.js?v=0913b5a3d192"></script><script src="melody.js?v=75a9b59d8b71"></script><script src="app.js?v=f99cf7c1fc51"></script></body></html>

@@ -148,4 +148,24 @@ function grade(notes,frames,until,octave=false){
  }
  return {score:count?points*100/count:null,coverage:count?voiced*100/count:null,accuracy:voiced?100*hits/voiced:null,error:voiced?abs/voiced:null}
 }
-if(typeof module!=='undefined')module.exports={parseMidi,detector,grade,filterShortNotes}
+// The piano arrangements omit verses and change tempo. Each cue indexes a
+// nonempty LRC line and a half-open range of notes in this particular recording.
+function syncedLines(sync,notes){
+ const {texts}=sync
+ const result=[]
+ let previous=0
+ for(const [line,first,after] of sync.cues){
+   if(!texts?.[line]||first<previous||after<=first||after>notes.length)return []
+   const start=notes[first].start,end=notes[after-1].end
+   result.push({start,end,group:[{start,text:texts[line]}]})
+   previous=after
+ }
+ return result
+}
+function lyricIndex(lines,time){
+ const i=atTime(lines,time)
+ if(i>=0&&(lines[i].end==null||time<lines[i].end))return i
+ const next=lines[i+1]
+ return next&&(next.end==null||next.start-time<=2.5)?i+1:-1
+}
+if(typeof module!=='undefined')module.exports={parseMidi,detector,grade,filterShortNotes,syncedLines,lyricIndex}

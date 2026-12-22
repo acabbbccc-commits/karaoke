@@ -1,6 +1,37 @@
 const {detector,grade,parseMidi}=require('./core')
 const assert=require('node:assert/strict')
-const {filterShortNotes}=require('./core')
+const {filterShortNotes,syncedLines,lyricIndex}=require('./core')
+const catalog=require('./catalog.json')
+assert.equal(new Set(Object.values(catalog).map(s=>s.title)).size,28)
+assert.ok(!catalog.souvenir)
+for(const recording of Object.values(catalog)){
+   let last=0
+   for(const [start,end,key] of recording.notes){
+     assert.ok(start>=last&&end>start&&key>=0&&key<128,recording.title)
+     last=end
+   }
+   assert.ok(last>0&&last<=recording.duration,recording.title)
+   if(!recording.sync)continue
+   let prev=0
+   for(const [line,a,b] of recording.sync.cues){
+     assert.ok(line>=0&&a>=prev&&a<b&&b<=recording.notes.length,recording.title)
+     prev=b
+   }
+}
+function checkLyrics(){
+ const notes=[{start:4,end:6},{start:10,end:12}]
+ const sync={texts:{0:'春',2:'秋'},cues:[[0,0,1],[2,1,2]]}
+ const lines=syncedLines(sync,notes)
+ assert.equal(lyricIndex(lines,0),-1)
+ assert.equal(lyricIndex(lines,3),0)
+ assert.equal(lyricIndex(lines,6),-1)
+ assert.equal(lyricIndex(lines,10),1)
+ assert.equal(lyricIndex(lines,12),-1)
+ assert.equal(lines[1].group[0].text,'秋')
+ assert.deepEqual(syncedLines({...sync,texts:{0:'春'}},notes),[])
+ assert.deepEqual(syncedLines(sync,notes.slice(1)),[])
+}
+checkLyrics()
 const shortTest=[{start:0,end:.039},{start:10,end:10.04},{start:11,end:11.5}]
 assert.deepEqual(filterShortNotes(shortTest,40),shortTest.slice(1))
 assert.equal(filterShortNotes(shortTest,0).length,3)
@@ -69,10 +100,13 @@ if(process.argv.includes('--ui'))run().catch(e=>{console.error(e);process.exit(1
 async function run(){
  const b=await require('playwright').chromium.launch({channel:'msedge',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
  const p=await b.newPage({viewport:{width:1280,height:900}})
+ await p.context().setOffline(true)
+ const external=[]
+ p.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url())})
  const errors=[]
  p.on('pageerror',e=>{console.error(e);errors.push(e)})
  await p.goto(require('url').pathToFileURL(__dirname+(process.argv.includes('--bundle')?'/Pitchline.html':'/index.html')).href)
- await p.screenshot({path:'preview.jpg'})
+ if(process.argv.includes('--preview'))await p.screenshot({path:'preview.jpg'})
  assert.equal(await p.locator('#name').textContent(),'きらきら星')
  assert.equal(await p.locator('#duration').textContent(),'0:48')
  const refrain='きらきらひかる　おそらのほしよ'
@@ -83,6 +117,50 @@ async function run(){
    assert.equal(await p.locator('#lyrics span').textContent(),line[0])
    assert.equal(await p.locator('#next').textContent(),expected[i+1]||'')
  }
+ assert.equal(await p.locator('[data-song]').count(),29)
+ assert.equal(await p.locator('[data-song=souvenir]').count(),0)
+ assert.equal(await p.locator('#withLyrics button').count(),17)
+ assert.equal(await p.locator('#withoutLyrics button').count(),12)
+ assert.ok(await p.evaluate(()=>songButtons.every(b=>b.parentElement.id===(catalog[b.dataset.song].sync?'withLyrics':'withoutLyrics'))))
+ for(const width of [360,1280]){
+   await p.setViewportSize({width,height:900})
+   const left=await p.locator('#withLyrics').boundingBox(),right=await p.locator('#withoutLyrics').boundingBox()
+   assert.ok(left.y===right.y&&left.x+left.width<=right.x&&right.x+right.width<=width)
+   assert.ok(await p.evaluate(()=>songButtons.every(b=>b.scrollWidth<=b.clientWidth)))
+ }
+ await p.check('#syncedOnly')
+ assert.ok(await p.locator('#withoutColumn').isHidden())
+ assert.equal(await p.locator('[data-song]:visible').count(),Object.values(catalog).filter(s=>s.sync).length)
+ await p.uncheck('#syncedOnly')
+ const offline=await p.evaluate(()=>{
+   let songs=0,checked=0
+   for(const button of songButtons){
+     const {sync}=catalog[button.dataset.song]
+     if(!sync)continue
+     button.click();songs++
+     if(lines.length!==sync.cues.length)throw Error(button.dataset.song)
+     for(const [line,first] of sync.cues){
+       time=notes[first].start;draw()
+       if($('lyrics').hidden||$('lyrics').textContent!==sync.texts[line])throw Error(button.dataset.song+' '+line)
+       checked++
+     }
+   }
+   return {songs,checked}
+ })
+ assert.deepEqual(offline,{songs:17,checked:286})
+ console.log('offline',offline)
+ await p.click('[data-song="3gatu_9ka"]')
+ assert.equal(await p.locator('#demo').textContent(),'同期歌詞')
+ await p.click('#play')
+ await p.waitForFunction(()=>media.currentTime>1.5&&$('lyrics').querySelector('span').textContent.length>0,null,{timeout:8000})
+ await p.click('#reset')
+ assert.deepEqual(external,[])
+ await p.click('[data-song=summer]')
+ assert.equal(await p.locator('#lyrics').textContent(),'Summer')
+ assert.equal(await p.locator('#next').textContent(),'')
+ await p.click('[data-song=aoi_inazuma]')
+ assert.equal(await p.locator('#name').textContent(),'青いイナズマ')
+ assert.ok(await p.locator('#format').isHidden())
  await p.setInputFiles('#midi',{name:'test.mid',mimeType:'audio/midi',buffer:midi})
  await p.waitForSelector('h1:text("test")')
  await p.click('#sing')

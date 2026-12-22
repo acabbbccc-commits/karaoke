@@ -1,6 +1,23 @@
 'use strict';
-const songButtons=document.querySelectorAll('[data-song]')
 const $=id=>document.getElementById(id)
+const media=$('media')
+const songButtons=Object.keys(catalog).sort((a,b)=>catalog[a].title.localeCompare(catalog[b].title,'ja')).map(id=>{
+ const {title,artist,sync}=catalog[id]
+ const button=document.createElement('button'),name=document.createElement('b'),detail=document.createElement('small')
+ button.dataset.song=id;button.setAttribute('aria-pressed','false')
+ name.textContent=title;detail.textContent=artist;button.append(name,detail)
+ $(sync?'withLyrics':'withoutLyrics').append(button)
+ return button
+})
+$('withCount').textContent=$('withLyrics').childElementCount+'曲'
+$('withoutCount').textContent=$('withoutLyrics').childElementCount+'曲'
+function filterSongs(){
+ $('withoutColumn').hidden=$('syncedOnly').checked
+ $('count').textContent=$('syncedOnly').checked?$('withCount').textContent:songButtons.length+'曲'
+}
+filterSongs()
+$('syncedOnly').onchange=filterSongs
+$('browse').onclick=()=>document.querySelector('.library').scrollIntoView()
 const paths={
  down:'M6 9l6 6 6-6',
  settings:'M4 7h7m4 0h5M4 17h3m4 0h9M11 4v6h4V4zM7 14v6h4v-6z',
@@ -40,7 +57,12 @@ $('minNote').onchange=()=>select(currentPart)
 function select(p){
  currentPart=p
  $('lyrics').dataset.key=''
- notes=guideNotes(p);duration=p.notes.at(-1).end+.35;lines=[]
+ notes=guideNotes(p);duration=p.song?p.song.duration/1000:p.notes.at(-1).end+.35;lines=[]
+ $('format').hidden=!p.song
+ if(p.song){
+   if(p.song.sync)lines=syncedLines(p.song.sync,p.notes)
+   $('demo').hidden=false;$('demo').textContent=lines.length?'同期歌詞':'歌詞なし'
+ }
  let group=[]
  for(const l of p.lyrics){
    if(!l.text||l.text.startsWith('@'))continue
@@ -107,15 +129,17 @@ function draw(){
  if(dot&&dot[0]>head-scale*.12){g.fillStyle='white';g.beginPath();g.arc(...dot,5,0,7);g.fill()}
  g.restore()
  $('elapsed').textContent=clock(Math.max(0,time));document.querySelector('progress').value=Math.max(0,time/duration)
- const l=Math.max(0,atTime(lines,time))
+ const l=lyricIndex(lines,time)
  const active=lines[l]?.group||[]
  const done=active.filter(a=>a.start<=time).map(a=>a.text).join('')
  const todo=active.filter(a=>a.start>time).map(a=>a.text).join('')
- const signature=JSON.stringify([done,todo,l,lines.length,lines[l+1]?.start])
+ const next=l<0?null:lines[l+1]
+ const signature=JSON.stringify([done,todo,l,lines.length,next?.start,media.hidden])
  if($('lyrics').dataset.key!==signature){
    const span=document.createElement('span');span.textContent=done
-   $('lyrics').replaceChildren(span,todo||(!active.length?$('name').textContent:''))
-   $('next').textContent=lines[l+1]?.group.map(a=>a.text).join('')||''
+   $('lyrics').replaceChildren(span,todo||(!active.length&&media.hidden?$('name').textContent:''))
+   $('lyrics').hidden=!$('lyrics').textContent
+   $('next').textContent=next?.group.map(a=>a.text).join('')||''
    $('lyrics').dataset.key=signature
  }
 }
@@ -123,13 +147,22 @@ new ResizeObserver(draw).observe(canvas)
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()
 $('open').onclick=()=>$('midi').click()
 for(const button of songButtons)button.onclick=()=>{
- const bytes=Uint8Array.from(atob(songMidi[button.dataset.song]),c=>c.charCodeAt(0))
- const data=parseMidi(bytes.buffer)
- applyPart(data,data[0],button.textContent,button)
+ const song=catalog[button.dataset.song]
+ let data
+ if(song.midi){
+   const bytes=Uint8Array.from(atob(song.midi),c=>c.charCodeAt(0))
+   data=parseMidi(bytes.buffer)
+ }else{
+   const notes=song.notes.map(([start,end,key])=>({start:start/1000,end:end/1000,key}))
+   data=[{song,notes,lyrics:[],name:'ピアノ',t:1,ch:'1'}]
+ }
+ applyPart(data,data[0],song.title,button)
+ window.scrollTo(0,0)
 }
 let selectedPart,audition
 const picker=$('picker')
 function partName(p){
+ if(p.song)return 'ピアノ'
  return 'Tr '+p.t+' ・ Ch '+p.ch+(p.name?'　'+p.name:'')
 }
 function applyPart(data,p,song,source){
@@ -242,7 +275,7 @@ $('back').onchange=async e=>{
 }
 
 function lock(){
- for(const id of ['open','settings','upload'])$(id).disabled=!!mode
+ for(const id of ['open','settings','upload','format','browse'])$(id).disabled=!!mode
  for(const button of songButtons)button.disabled=!!mode
  $('part').disabled=!!mode||!parts.length
  $('sing').disabled=!!mode&&mode!=='sing';$('play').disabled=!!mode&&mode!=='play'
@@ -251,6 +284,8 @@ function lock(){
 }
 function stop(){
  token++;clearInterval(timer)
+ media.pause();media.hidden=true
+ if(media.hasAttribute('src')){media.removeAttribute('src');media.load()}
  stream?.getTracks().forEach(t=>t.stop());stream=null
  if(mic){mic.port.onmessage=null;mic.disconnect();mic=null}
  bus?.disconnect();bus=null;source?.stop();source=null;mode='';lock()
@@ -267,6 +302,7 @@ function finish(){
  draw()
 }
 function volume(){
+ media.volume=Number($('volume').value)/100
  if(bus)bus.gain.value=$('volume').value/500
  $('mute').innerHTML=icon(+$('volume').value?'sound':'mute')
 }
@@ -304,6 +340,20 @@ function schedule(){
    playNote(notes[index++],origin,bus)
  }
 }
+function prepareMedia(song,format){
+ return new Promise(resolve=>{
+   const timeout=setTimeout(()=>complete(false),8000)
+   function complete(ok){
+     clearTimeout(timeout)
+     media.oncanplay=media.onerror=media.onemptied=null
+     resolve(ok&&Math.abs(media.duration-song.duration/1000)<.3)
+   }
+   media.oncanplay=()=>complete(true)
+   media.onerror=media.onemptied=()=>complete(false)
+   media.src='20261222/'+format+'/'+encodeURIComponent(song.file)+'.'+format
+   media.preload='auto'
+ })
+}
 let loaded=false
 async function start(kind,file){
  if(mode){finish();return}
@@ -328,6 +378,13 @@ async function start(kind,file){
      }
      if(id===token){time=duration;finish()}return
    }
+   const format=$('format').value
+   const useMedia=currentPart.song&&format!=='guide'
+   const videoDelay=format==='mp4'?(currentPart.song?.videoDelay||0)/1000:0
+   const ready=useMedia&&await prepareMedia(currentPart.song,format)
+   if(id!==token)return
+   if(useMedia&&!ready)$('info').textContent=format.toUpperCase()+'を読み込めないため、ガイド音で演奏します。'
+   let playing=false
    if(kind==='sing'){
      if(!loaded){
        const url='data:text/javascript;base64,'+btoa(`class Capture extends AudioWorkletProcessor{
@@ -350,6 +407,7 @@ async function start(kind,file){
      const buf=new Float32Array(d.length+512)
      ctx.createMediaStreamSource(stream).connect(mic).connect(ctx.destination)
      mic.port.onmessage=({data:[frame,chunk]})=>{
+       if(ready&&(!playing||media.readyState<3))return
        buf.copyWithin(0,512);buf.set(chunk,d.length)
        const base=(origin+delay)*rate-d.length/2
        let i=Math.ceil((frame-d.length-base)*100/rate)
@@ -363,11 +421,26 @@ async function start(kind,file){
    origin=ctx.currentTime+1.5;index=0
    bus=ctx.createGain();bus.connect(ctx.destination);volume()
    if(backing){source=ctx.createBufferSource();source.buffer=backing;source.connect(ctx.destination);source.start(origin)}
-   schedule();timer=setInterval(schedule,150)
+   if(ready){
+     media.hidden=format!=='mp4'
+     timer=setTimeout(async()=>{
+       if(id!==token)return
+       try{
+         await media.play()
+         if(id===token)playing=true
+       }catch{
+         if(id===token){stop();draw();$('state').textContent='停止中';$('info').textContent='音源を再生できませんでした。ガイド音を選択してください。'}
+       }
+     },1500)
+   }else{schedule();timer=setInterval(schedule,150)}
    let last=-1
    function tick(){
      if(id!==token)return
-     const t=ctx.currentTime-origin
+     if(ready&&media.error){
+       stop();draw();$('state').textContent='停止中';$('info').textContent='音源の読み込みが中断されました。';return
+     }
+     if(ready&&playing&&!media.ended)origin=ctx.currentTime-media.currentTime+videoDelay
+     const t=ready&&!playing?Math.min(0,ctx.currentTime-origin):ctx.currentTime-origin
      time=Math.min(duration,t)
      $('state').textContent=t<0?'開始まで '+Math.ceil(-t):kind==='sing'?'採点中':'お手本再生'
      if(kind==='sing'&&t-last>.25){scores(grade(notes,frames,t-.05-Math.max(0,delay),octave));last=t}
